@@ -1,0 +1,56 @@
+name: Build simple POS programs
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "pos-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: windows-x64
+          - os: macos-latest
+            label: macos
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PyInstaller
+        run: python -m pip install --upgrade pip pyinstaller
+
+      - name: Build Windows program (single .exe)
+        if: matrix.label == 'windows-x64'
+        shell: bash
+        run: |
+          python -m PyInstaller --noconfirm --onefile --windowed --name PrintPressPOS simple-pos/pos.py
+          mkdir -p out
+          cp dist/PrintPressPOS.exe out/PrintPressPOS-windows-x64.exe
+
+      - name: Build Mac program (.app in a zip)
+        if: matrix.label == 'macos'
+        shell: bash
+        run: |
+          python -m PyInstaller --noconfirm --windowed --name PrintPressPOS simple-pos/pos.py
+          mkdir -p out
+          cd dist && zip -r -q ../out/PrintPressPOS-mac.zip PrintPressPOS.app && cd ..
+
+      - name: Upload program
+        uses: actions/upload-artifact@v4
+        with:
+          name: printpress-simple-${{ matrix.label }}
+          path: out/*
+          if-no-files-found: error
