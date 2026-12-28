@@ -122,8 +122,8 @@ export default function Reports() {
               format={fmt}
               items={[
                 { label: t("Sales"), value: s?.sales ?? 0, color: "var(--primary)" },
-                { label: t("Cost"), value: s?.cogs ?? 0, color: "#f59e0b" },
-                { label: t("Gross profit"), value: s?.grossProfit ?? 0, color: "#10b981" },
+                { label: t("Cost"), value: s?.cogs ?? 0, color: "#7cb4ff" },
+                { label: t("Gross profit"), value: s?.grossProfit ?? 0, color: "#2b7fff" },
                 { label: t("Net profit"), value: s?.netProfit ?? 0, color: "#8b5cf6" },
               ]}
             />
@@ -140,8 +140,8 @@ export default function Reports() {
               height={260}
               series={[
                 { name: t("Sales"), color: "var(--primary)", values: trend.sales },
-                { name: t("Cash"), color: "#10b981", values: trend.cash },
-                { name: t("Cost"), color: "#f59e0b", values: trend.cogs },
+                { name: t("Cash"), color: "#2b7fff", values: trend.cash },
+                { name: t("Cost"), color: "#7cb4ff", values: trend.cogs },
               ]}
             />
           )}

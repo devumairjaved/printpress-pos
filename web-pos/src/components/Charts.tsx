@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 /* Charts are drawn with plain SVG/HTML (no extra library). They are always
    left-to-right so axes and bars read the same in every language. */
 
-export const PALETTE = ["#2563eb", "#10b981", "#f59e0b", "#ec4899", "#8b5cf6", "#06b6d4", "#f97316", "#84cc16"];
+export const PALETTE = ["#2b7fff", "#155dfc", "#7cb4ff", "#1447e6", "#bfdbfe", "#5b9dff", "#0f3fb0", "#94a3b8"];
 
 const compact = (n: number) =>
   new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(n);

@@ -130,13 +130,14 @@ export function Card({
 export type KpiAccent = "blue" | "emerald" | "amber" | "violet" | "cyan" | "rose";
 
 /** Gradient background per accent. Full class names so Tailwind includes them. */
+/** One BoardUI blue for every tile (accent-500 to accent-600). The accent prop is kept for call sites. */
 const KPI_ACCENTS: Record<KpiAccent, string> = {
-  blue: "bg-gradient-to-br from-blue-500 to-indigo-600",
-  emerald: "bg-gradient-to-br from-emerald-500 to-teal-600",
-  amber: "bg-gradient-to-br from-amber-400 to-orange-500",
-  violet: "bg-gradient-to-br from-violet-500 to-purple-600",
-  cyan: "bg-gradient-to-br from-cyan-500 to-sky-600",
-  rose: "bg-gradient-to-br from-rose-500 to-pink-600",
+  blue: "bg-gradient-to-br from-blue-500 to-blue-600",
+  emerald: "bg-gradient-to-br from-blue-500 to-blue-600",
+  amber: "bg-gradient-to-br from-blue-500 to-blue-600",
+  violet: "bg-gradient-to-br from-blue-500 to-blue-600",
+  cyan: "bg-gradient-to-br from-blue-500 to-blue-600",
+  rose: "bg-gradient-to-br from-blue-500 to-blue-600",
 };
 
 export function KpiCard({

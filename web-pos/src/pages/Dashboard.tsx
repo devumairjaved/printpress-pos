@@ -130,7 +130,7 @@ export default function Dashboard() {
               format={fmt}
               series={[
                 { name: t("Sales"), color: "var(--primary)", values: trend.sales },
-                { name: t("Cash"), color: "#10b981", values: trend.cash },
+                { name: t("Cash"), color: "#155dfc", values: trend.cash },
               ]}
             />
           )}

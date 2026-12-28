@@ -54,7 +54,7 @@ body,
 body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
-  background: #f5f7fb;
+  background: #ffffff;
   color: #0a0a0a;
   font-feature-settings: "cv11", "ss01";
 }
