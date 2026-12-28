@@ -1,14 +1,17 @@
 import { useEffect, useState } from "react";
-import { LogOut } from "lucide-react";
+import { KeyRound, LogOut } from "lucide-react";
 import { CLOUD_ENABLED, supabase } from "../cloud/supabase";
 import { onSyncChange, syncStatus, type SyncStatus } from "../cloud/sync";
 import { useT } from "../lib/i18n";
+import { Modal } from "./ui";
+import { ChangePassword } from "./ChangePassword";
 
 /** Sidebar footer: where the data is saved right now, and the logout button when online. */
 export function SyncFooter() {
   const t = useT();
   const [state, setState] = useState<SyncStatus>(syncStatus().status);
   const [email, setEmail] = useState("");
+  const [passwordOpen, setPasswordOpen] = useState(false);
 
   useEffect(() => onSyncChange((s) => setState(s)), []);
 
@@ -40,9 +43,19 @@ export function SyncFooter() {
   return (
     <div className="space-y-2 border-t border-zinc-100 px-5 py-4 text-xs text-zinc-500">
       <div>{text[state]}</div>
-      <button type="button" onClick={logout} className="inline-flex items-center gap-1.5 text-zinc-600 hover:text-zinc-900">
-        <LogOut size={13} /> {t("Logout")}
-      </button>
+      <div className="flex items-center gap-3">
+        <button type="button" onClick={() => setPasswordOpen(true)} className="inline-flex items-center gap-1.5 text-zinc-600 hover:text-zinc-900">
+          <KeyRound size={13} /> {t("Password badlein")}
+        </button>
+        <button type="button" onClick={logout} className="inline-flex items-center gap-1.5 text-zinc-600 hover:text-zinc-900">
+          <LogOut size={13} /> {t("Logout")}
+        </button>
+      </div>
+      {passwordOpen && (
+        <Modal open title={t("Password")} onClose={() => setPasswordOpen(false)}>
+          <ChangePassword />
+        </Modal>
+      )}
     </div>
   );
 }
