@@ -247,3 +247,106 @@ export async function getOrder(id: number): Promise<OrderDetail | null> {
   );
   return { order, items, payments };
 }
+
+/**
+ * Changes an existing invoice: customer, date, notes, discount, items and quantities.
+ * Stock is corrected by the difference for each product, and every change is logged.
+ * Payments already received are kept; the balance is recalculated.
+ */
+export async function updateOrder(orderId: number, input: NewOrderInput): Promise<void> {
+  if (!input.lines.length) throw new Error(t("Add at least one product to the order"));
+  for (const l of input.lines) {
+    if (!(l.qty > 0)) throw new Error(t("Quantity must be greater than zero"));
+    if (l.unit_price < 0) throw new Error(t("Price cannot be negative"));
+  }
+  const detail = await getOrder(orderId);
+  if (!detail) throw new Error(t("Invoice not found"));
+
+  // Old and new quantities per variant.
+  const oldQty = new Map<number, number>();
+  for (const it of detail.items) oldQty.set(it.variant_id, (oldQty.get(it.variant_id) ?? 0) + it.qty);
+  const newQty = new Map<number, number>();
+  for (const l of input.lines) newQty.set(l.variant_id, (newQty.get(l.variant_id) ?? 0) + l.qty);
+
+  const ids = [...new Set([...oldQty.keys(), ...newQty.keys()])];
+  const marks = ids.map(() => "?").join(",");
+  const variants = await select<Variant>(
+    `SELECT v.*, p.name AS product_name FROM product_variants v
+     JOIN products p ON p.id = v.product_id
+     WHERE v.id IN (${marks})`,
+    ids,
+  );
+  const byId = new Map(variants.map((v) => [v.id, v]));
+
+  for (const [vid, q] of newQty) {
+    const v = byId.get(vid);
+    if (!v) throw new Error(t("A product in this order no longer exists"));
+    // Stock available for this invoice = current stock + what this invoice already took.
+    const available = round2(v.stock_qty + (oldQty.get(vid) ?? 0));
+    if (q > available) {
+      throw new Error(t("Not enough stock for {product} - {variant}: only {stock} available", { product: v.product_name ?? "", variant: v.variant_name, stock: available }));
+    }
+  }
+
+  const total = sum(input.lines.map((l) => l.qty * l.unit_price));
+  const discount = round2(Math.max(0, input.discount || 0));
+  if (discount > total) throw new Error(t("Discount cannot be more than the total"));
+  const net = round2(total - discount);
+  const paidSoFar = round2(sum(detail.payments.map((p) => p.amount)));
+  if (net < paidSoFar) {
+    throw new Error(t("Net amount cannot be less than the amount already paid ({paid})", { paid: paidSoFar.toFixed(2) }));
+  }
+  const due = round2(net - paidSoFar);
+  const status: OrderStatus = due <= 0 ? "Paid" : paidSoFar > 0 ? "Partial" : "Unpaid";
+  const now = nowStamp();
+
+  const statements: Stmt[] = [];
+
+  let customerSql = "customer_id = NULL";
+  const customerParams: unknown[] = [];
+  if (input.customerId) {
+    customerSql = "customer_id = ?";
+    customerParams.push(input.customerId);
+  } else if (input.newCustomer?.name?.trim()) {
+    const c = input.newCustomer;
+    statements.push({
+      sql: "INSERT INTO customers (name, phone, company_name, address, notes) VALUES (?, ?, ?, ?, ?)",
+      params: [c.name.trim(), c.phone?.trim() || null, c.company_name?.trim() || null, c.address?.trim() || null, c.notes?.trim() || null],
+    });
+    customerSql = "customer_id = (SELECT MAX(id) FROM customers)";
+  }
+
+  statements.push({
+    sql: `UPDATE orders SET ${customerSql}, order_date = ?, total_amount = ?, discount = ?, net_amount = ?,
+          paid_amount = ?, due_amount = ?, status = ?, notes = ? WHERE id = ?`,
+    params: [...customerParams, input.orderDate, total, discount, net, paidSoFar, due, status, input.notes?.trim() || null, orderId],
+  });
+
+  // Stock: correct each product by the difference, and log it.
+  for (const vid of ids) {
+    const diff = round2((newQty.get(vid) ?? 0) - (oldQty.get(vid) ?? 0));
+    if (diff === 0) continue;
+    statements.push({
+      sql: "UPDATE product_variants SET stock_qty = ROUND(stock_qty - ?, 3) WHERE id = ?",
+      params: [diff, vid],
+    });
+    statements.push({
+      sql: `INSERT INTO stock_movements (variant_id, change_qty, reason, notes, created_at)
+            VALUES (?, ?, 'Edit', (SELECT 'Edited ' || invoice_no FROM orders WHERE id = ?), ?)`,
+      params: [vid, -diff, orderId, now],
+    });
+  }
+
+  // Items: replace with the new list (cost is the current cost price).
+  statements.push({ sql: "DELETE FROM order_items WHERE order_id = ?", params: [orderId] });
+  for (const l of input.lines) {
+    const v = byId.get(l.variant_id)!;
+    statements.push({
+      sql: `INSERT INTO order_items (order_id, variant_id, qty, unit_cost, unit_price, subtotal)
+            VALUES (?, ?, ?, ?, ?, ?)`,
+      params: [orderId, l.variant_id, l.qty, v.cost_price, l.unit_price, round2(l.qty * l.unit_price)],
+    });
+  }
+
+  await runBatch(statements);
+}

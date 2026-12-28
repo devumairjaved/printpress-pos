@@ -5,9 +5,10 @@ import { Badge, Button, Card, EmptyState, Field, Input, PageHeader, Select, Tabs
 import { CustomerPicker } from "../components/CustomerPicker";
 import type { Customer, Variant } from "../db/types";
 import { listVariants } from "../services/products";
-import { createOrder, PAYMENT_METHODS } from "../services/orders";
+import { createOrder, getOrder, PAYMENT_METHODS, updateOrder } from "../services/orders";
+import { selectOne } from "../db/client";
 import type { CustomerInput } from "../services/customers";
-import { money, num, qty, round2, today } from "../lib/format";
+import { money, num, qty, round2, sum, today } from "../lib/format";
 import { getSettings } from "../lib/settings";
 import { errorText, useToast } from "../lib/toast";
 import { useT } from "../lib/i18n";
@@ -22,7 +23,7 @@ type PayMode = "full" | "partial" | "unpaid";
 
 const EMPTY_NEW: CustomerInput = { name: "", phone: "", company_name: "", address: "", notes: "" };
 
-export default function Pos() {
+export default function Pos({ editId }: { editId?: number } = {}) {
   const t = useT();
   const toast = useToast();
   const navigate = useNavigate();
@@ -40,6 +41,11 @@ export default function Pos() {
   const [orderDate, setOrderDate] = useState(today());
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  // Edit mode: opened from an existing invoice.
+  const editMode = editId !== undefined && !Number.isNaN(editId);
+  const [editNo, setEditNo] = useState("");
+  const [paidSoFar, setPaidSoFar] = useState(0);
+  const [oldQtyMap, setOldQtyMap] = useState<Map<number, number>>(new Map());
 
   useEffect(() => {
     listVariants({ activeOnly: true })
@@ -47,7 +53,34 @@ export default function Pos() {
       .catch((e) => toast.error(errorText(e)));
   }, [toast]);
 
+  useEffect(() => {
+    if (!editMode) return;
+    getOrder(editId!)
+      .then(async (d) => {
+        if (!d) {
+          toast.error(t("This invoice was not found."));
+          return;
+        }
+        const o = d.order;
+        setEditNo(o.invoice_no ?? "");
+        if (o.customer_id) setCustomer(await selectOne<Customer>("SELECT * FROM customers WHERE id = ?", [o.customer_id]));
+        setLines(d.items.map((i) => ({ variant_id: i.variant_id, qty: String(i.qty), unit_price: String(i.unit_price) })));
+        setDiscount(String(o.discount));
+        setOrderDate(o.order_date);
+        setNotes(o.notes ?? "");
+        setPaidSoFar(round2(sum(d.payments.map((p) => p.amount))));
+        const m = new Map<number, number>();
+        d.items.forEach((i) => m.set(i.variant_id, (m.get(i.variant_id) ?? 0) + i.qty));
+        setOldQtyMap(m);
+      })
+      .catch((e) => toast.error(errorText(e)));
+    // Loads once for the invoice being edited.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editId]);
+
   const byId = useMemo(() => new Map(variants.map((v) => [v.id, v])), [variants]);
+  /** Stock available for a product: current stock plus what this invoice already has. */
+  const availableFor = (vid: number) => (byId.get(vid)?.stock_qty ?? 0) + (oldQtyMap.get(vid) ?? 0);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -63,9 +96,10 @@ export default function Pos() {
   const total = round2(lines.reduce((s, l) => s + num(l.qty) * num(l.unit_price), 0));
   const discountVal = round2(Math.max(0, num(discount)));
   const net = round2(total - discountVal);
-  const paidNow =
-    payMode === "full" ? net : payMode === "unpaid" ? 0 : round2(Math.min(Math.max(0, num(partialAmount)), net));
-  const due = round2(net - paidNow);
+  const paidNow = editMode
+    ? Math.min(paidSoFar, net)
+    : payMode === "full" ? net : payMode === "unpaid" ? 0 : round2(Math.min(Math.max(0, num(partialAmount)), net));
+  const due = Math.max(0, round2(net - paidNow));
 
   const addVariant = (v: Variant) => {
     setLines((ls) => {
@@ -89,7 +123,7 @@ export default function Pos() {
     for (const l of lines) {
       const v = byId.get(l.variant_id);
       if (!(num(l.qty) > 0)) return toast.error(t("Quantity must be greater than zero"));
-      if (v && num(l.qty) > v.stock_qty) {
+      if (v && num(l.qty) > availableFor(l.variant_id)) {
         return toast.error(t("Only {qty} in stock for {product} - {variant}", { qty: qty(v.stock_qty), product: v.product_name ?? "", variant: v.variant_name }));
       }
     }
@@ -100,6 +134,21 @@ export default function Pos() {
 
     setSaving(true);
     try {
+      if (editMode) {
+        await updateOrder(editId!, {
+          customerId: customer?.id ?? null,
+          newCustomer: !customer && newCust?.name.trim() ? newCust : undefined,
+          lines: lines.map((l) => ({ variant_id: l.variant_id, qty: num(l.qty), unit_price: num(l.unit_price) })),
+          discount: discountVal,
+          paidNow: 0,
+          paymentMethod: method,
+          orderDate,
+          notes,
+        });
+        toast.success(t("Invoice updated"));
+        navigate(`/orders/${editId}`);
+        return;
+      }
       const id = await createOrder({
         customerId: customer?.id ?? null,
         newCustomer: !customer && newCust?.name.trim() ? newCust : undefined,
@@ -136,7 +185,7 @@ export default function Pos() {
 
   return (
     <>
-      <PageHeader title={t("New order")} description={t("Pick products, choose the customer, then take payment.")} />
+      <PageHeader title={editMode ? t("Edit order {no}", { no: editNo }) : t("New order")} description={t("Pick products, choose the customer, then take payment.")} />
 
       <div className="grid gap-4 xl:grid-cols-[1fr_380px]">
         <div className="space-y-4">
@@ -234,7 +283,7 @@ export default function Pos() {
                   <tbody>
                     {lines.map((l) => {
                       const v = byId.get(l.variant_id);
-                      const over = v && num(l.qty) > v.stock_qty;
+                      const over = v && num(l.qty) > availableFor(l.variant_id);
                       return (
                         <tr key={l.variant_id} className="border-b border-zinc-100">
                           <td className="px-4 py-2">
@@ -300,7 +349,7 @@ export default function Pos() {
             </div>
 
             <div className="mt-4 space-y-3">
-              <Tabs<PayMode>
+              {!editMode && <Tabs<PayMode>
                 value={payMode}
                 onChange={(m) => setPayMode(m)}
                 items={[
@@ -308,14 +357,14 @@ export default function Pos() {
                   { value: "partial", label: t("Advance") },
                   { value: "unpaid", label: t("Udhaar") },
                 ]}
-              />
-              {payMode === "partial" && (
+              />}
+              {!editMode && payMode === "partial" && (
                 <Field label={t("Advance received")} hint={t("Balance after advance: {amount}", { amount: money(Math.max(0, net - num(partialAmount)), cur) })}>
                   <Input type="number" min={0} step="any" value={partialAmount} onChange={(e) => setPartialAmount(e.target.value)} placeholder="0.00" />
                 </Field>
               )}
-              {payMode === "unpaid" && <p className="text-xs text-zinc-500">{t("Nothing received now. The full amount is added to the customer's balance.")}</p>}
-              {payMode !== "unpaid" && (
+              {!editMode && payMode === "unpaid" && <p className="text-xs text-zinc-500">{t("Nothing received now. The full amount is added to the customer's balance.")}</p>}
+              {!editMode && payMode !== "unpaid" && (
                 <Field label={t("Payment method")}>
                   <Select value={method} onChange={(e) => setMethod(e.target.value)}>
                     {PAYMENT_METHODS.map((m) => (
@@ -345,7 +394,7 @@ export default function Pos() {
               </Field>
             </div>
             <Button variant="primary" className="mt-4 h-10 w-full" onClick={submit} disabled={saving || !lines.length}>
-              {saving ? t("Saving...") : t("Save invoice · {amount}", { amount: money(net, cur) })}
+              {saving ? t("Saving...") : editMode ? t("Update invoice · {amount}", { amount: money(net, cur) }) : t("Save invoice · {amount}", { amount: money(net, cur) })}
             </Button>
             <Button variant="ghost" className="mt-2 w-full" onClick={clearOrder}>
               {t("Clear order")}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
+import { HashRouter, Navigate, Route, Routes, useParams } from "react-router-dom";
 import { getDb } from "./db/client";
 import { Layout } from "./components/Layout";
 import { ToastProvider, useToast, errorText } from "./lib/toast";
@@ -39,6 +39,12 @@ function Bootstrap() {
   return null;
 }
 
+/** Opens the New Order screen filled with an existing invoice. */
+function OrderEdit() {
+  const { id } = useParams();
+  return <Pos editId={Number(id)} />;
+}
+
 /** With Supabase set up, the app opens only after login. Without it, the app opens straight away. */
 function CloudGate({ children }: { children: React.ReactNode }) {
   const { ready, session } = useSession();
@@ -76,6 +82,7 @@ export default function App() {
               <Route path="pos" element={<Pos />} />
               <Route path="orders" element={<Orders />} />
               <Route path="orders/:id" element={<OrderDetail />} />
+              <Route path="orders/:id/edit" element={<OrderEdit />} />
               <Route path="customers" element={<Customers />} />
               <Route path="customers/:id" element={<CustomerLedger />} />
               <Route path="products" element={<Products />} />

@@ -406,4 +406,12 @@ export const ROMAN: Record<string, string> = {
   "Kam az kam 8 characters": "Kam az kam 8 characters",
   "Naya password dobara likhein": "Naya password dobara likhein",
   "Password badlein": "Password badlein",
+  "Edit invoice": "Invoice edit karein",
+  "WhatsApp invoice": "WhatsApp invoice",
+  "Invoice updated": "Invoice update ho gaya",
+  "Edit order {no}": "Order {no} edit karein",
+  "Update invoice · {amount}": "Invoice update karein · {amount}",
+  "Net amount cannot be less than the amount already paid ({paid})": "Net amount pehle se diye gaye payment ({paid}) se kam nahi ho sakta",
+  "Invoice image copy ho gayi. WhatsApp mein Ctrl+V dabayein.": "Invoice ki image copy ho gayi. WhatsApp mein Ctrl+V dabayein.",
+  "Invoice image download ho gayi. WhatsApp mein attach karein.": "Invoice ki image download ho gayi. WhatsApp mein attach karein.",
 };

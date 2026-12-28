@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Printer } from "lucide-react";
+import { ArrowLeft, MessageCircle, Pencil, Printer } from "lucide-react";
 import { Badge, Button, Card, DataTable, Field, Input, Modal, PageHeader, Select, Textarea, statusTone } from "../components/ui";
 import { InvoiceView } from "../components/InvoiceView";
 import { addPayment, getOrder, PAYMENT_METHODS, type OrderDetail as Detail } from "../services/orders";
+import { sendInvoiceToWhatsApp } from "../services/invoiceImage";
+import { selectOne } from "../db/client";
+import type { Customer } from "../db/types";
 import type { OrderItem, Payment } from "../db/types";
 import { money, prettyDate, qty, round2, today } from "../lib/format";
 import { getSettings, saveSettings, type PrintFormat } from "../lib/settings";
@@ -23,6 +26,27 @@ export default function OrderDetail() {
   const [loading, setLoading] = useState(true);
   const [printOpen, setPrintOpen] = useState(false);
   const [format, setFormat] = useState<PrintFormat>(settings.printFormat);
+  const [sending, setSending] = useState(false);
+
+  const sendWhatsApp = async () => {
+    if (!detail) return;
+    setSending(true);
+    try {
+      const customer = detail.order.customer_id
+        ? await selectOne<Customer>("SELECT * FROM customers WHERE id = ?", [detail.order.customer_id])
+        : null;
+      const result = await sendInvoiceToWhatsApp(detail, customer);
+      toast.success(
+        result === "copied"
+          ? t("Invoice image copy ho gayi. WhatsApp mein Ctrl+V dabayein.")
+          : t("Invoice image download ho gayi. WhatsApp mein attach karein."),
+      );
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setSending(false);
+    }
+  };
 
   const load = useCallback(async () => {
     try {
@@ -66,6 +90,12 @@ export default function OrderDetail() {
           <>
             <Badge tone={statusTone(order.status)}>{t(order.status)}</Badge>
             {order.customer_id && <Button onClick={() => navigate(`/customers/${order.customer_id}`)}>{t("View ledger")}</Button>}
+            <Button onClick={() => navigate(`/orders/${order.id}/edit`)}>
+              <Pencil size={15} /> {t("Edit invoice")}
+            </Button>
+            <Button onClick={sendWhatsApp} disabled={sending}>
+              <MessageCircle size={15} /> {sending ? t("Saving...") : t("WhatsApp invoice")}
+            </Button>
             <Button variant="primary" onClick={() => setPrintOpen(true)}>
               <Printer size={15} /> {t("Print invoice")}
             </Button>

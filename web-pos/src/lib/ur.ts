@@ -405,4 +405,12 @@ export const UR: Record<string, string> = {
   "Kam az kam 8 characters": "کم از کم 8 حروف",
   "Naya password dobara likhein": "نیا پاس ورڈ دوبارہ لکھیں",
   "Password badlein": "پاس ورڈ بدلیں",
+  "Edit invoice": "انوائس ایڈٹ کریں",
+  "WhatsApp invoice": "واٹس ایپ انوائس",
+  "Invoice updated": "انوائس اپ ڈیٹ ہو گئی",
+  "Edit order {no}": "آرڈر {no} ایڈٹ کریں",
+  "Update invoice · {amount}": "انوائس اپ ڈیٹ کریں · {amount}",
+  "Net amount cannot be less than the amount already paid ({paid})": "خالص رقم پہلے سے ادا شدہ رقم ({paid}) سے کم نہیں ہو سکتی",
+  "Invoice image copy ho gayi. WhatsApp mein Ctrl+V dabayein.": "انوائس کی تصویر کاپی ہو گئی۔ واٹس ایپ میں Ctrl+V دبائیں۔",
+  "Invoice image download ho gayi. WhatsApp mein attach karein.": "انوائس کی تصویر ڈاؤن لوڈ ہو گئی۔ واٹس ایپ میں منسلک کریں۔",
 };
