@@ -22,14 +22,14 @@ export function Layout() {
   const business = getSettings().businessName;
   return (
     <div className="flex h-full">
-      <aside className="flex w-60 shrink-0 flex-col border-e border-zinc-200 bg-white">
+      <aside className="flex w-60 shrink-0 flex-col bg-gradient-to-b from-indigo-700 via-blue-700 to-blue-600 text-white shadow-xl">
         <div className="flex items-center gap-2.5 px-5 py-5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-primary-fg">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/20 text-white">
             <ClipboardList size={16} />
           </div>
           <div className="min-w-0">
-            <div className="truncate text-sm font-semibold text-zinc-900">{business}</div>
-            <div className="text-xs text-zinc-400">{t("POS & Stock")}</div>
+            <div className="truncate text-sm font-semibold text-white">{business}</div>
+            <div className="text-xs text-white/70">{t("POS & Stock")}</div>
           </div>
         </div>
         <nav className="flex-1 space-y-0.5 px-3">
@@ -41,7 +41,7 @@ export function Layout() {
               className={({ isActive }) =>
                 cx(
                   "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition",
-                  isActive ? "bg-primary-soft text-primary" : "text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900",
+                  isActive ? "bg-white text-blue-700 shadow-sm" : "text-white/85 hover:bg-white/15 hover:text-white",
                 )
               }
             >
@@ -52,7 +52,7 @@ export function Layout() {
         </nav>
         <SyncFooter />
       </aside>
-      <main className="min-w-0 flex-1 overflow-y-auto">
+      <main className="min-w-0 flex-1 overflow-y-auto bg-slate-50">
         <div className="mx-auto max-w-7xl px-8 py-7">
           <Outlet />
         </div>

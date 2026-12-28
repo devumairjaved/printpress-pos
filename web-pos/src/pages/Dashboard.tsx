@@ -100,24 +100,24 @@ export default function Dashboard() {
       />
 
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-3">
-        <KpiCard label={t("Total sales")} value={fmt(summary?.sales ?? 0)} hint={t("Invoiced, after discount")} icon={<Receipt size={16} />} />
-        <KpiCard label={t("Cash collected")} value={fmt(summary?.cashCollected ?? 0)} hint={t("Payments received")} icon={<Banknote size={16} />} tone="good" />
+        <KpiCard label={t("Total sales")} value={fmt(summary?.sales ?? 0)} hint={t("Invoiced, after discount")} icon={<Receipt size={16} />} accent="blue" />
+        <KpiCard label={t("Cash collected")} value={fmt(summary?.cashCollected ?? 0)} hint={t("Payments received")} icon={<Banknote size={16} />} accent="emerald" />
         <KpiCard
           label={t("Pending receivables")}
           value={fmt(summary?.receivables ?? 0)}
           hint={t("Udhaar still owed")}
           icon={<Wallet size={16} />}
-          tone={(summary?.receivables ?? 0) > 0 ? "warn" : "default"}
+          accent={(summary?.receivables ?? 0) > 0 ? "amber" : "emerald"}
         />
-        <KpiCard label={t("Gross profit")} value={fmt(summary?.grossProfit ?? 0)} hint={t("Sales minus cost of goods")} icon={<TrendingUp size={16} />} />
+        <KpiCard label={t("Gross profit")} value={fmt(summary?.grossProfit ?? 0)} hint={t("Sales minus cost of goods")} icon={<TrendingUp size={16} />} accent="violet" />
         <KpiCard
           label={t("Net profit")}
           value={fmt(summary?.netProfit ?? 0)}
           hint={t("Gross + other income - expenses")}
           icon={<BarChart3 size={16} />}
-          tone={(summary?.netProfit ?? 0) < 0 ? "bad" : "default"}
+          accent={(summary?.netProfit ?? 0) < 0 ? "rose" : "blue"}
         />
-        <KpiCard label={t("Low stock items")} value={String(low.length)} hint={t("At or below alert level")} icon={<Boxes size={16} />} tone={low.length ? "bad" : "default"} />
+        <KpiCard label={t("Low stock items")} value={String(low.length)} hint={t("At or below alert level")} icon={<Boxes size={16} />} accent={low.length ? "rose" : "cyan"} />
       </div>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-3">

@@ -18,7 +18,7 @@ export function SyncFooter() {
   }, []);
 
   if (!CLOUD_ENABLED) {
-    return <div className="border-t border-zinc-100 px-5 py-4 text-xs text-zinc-400">{t("Offline. Data stored on this computer.")}</div>;
+    return <div className="border-t border-white/15 px-5 py-4 text-xs text-white/70">{t("Offline. Data stored on this computer.")}</div>;
   }
 
   const text: Record<SyncStatus, string> = {
@@ -38,9 +38,9 @@ export function SyncFooter() {
   };
 
   return (
-    <div className="space-y-2 border-t border-zinc-100 px-5 py-4 text-xs text-zinc-500">
+    <div className="space-y-2 border-t border-white/15 px-5 py-4 text-xs text-white/75">
       <div>{text[state]}</div>
-      <button type="button" onClick={logout} className="inline-flex items-center gap-1.5 text-zinc-600 hover:text-zinc-900">
+      <button type="button" onClick={logout} className="inline-flex items-center gap-1.5 font-medium text-white hover:underline">
         <LogOut size={13} /> {t("Logout")}
       </button>
     </div>

@@ -11,7 +11,7 @@ export function cx(...parts: (string | false | null | undefined)[]): string {
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-primary text-primary-fg border-primary hover:bg-primary-hover",
+  primary: "btn-primary text-primary-fg border-primary shadow-sm hover:opacity-95",
   secondary: "bg-white text-zinc-900 border-zinc-200 hover:bg-zinc-50",
   ghost: "bg-transparent text-zinc-600 border-transparent hover:bg-zinc-100 hover:text-zinc-900",
   danger: "bg-white text-red-600 border-red-200 hover:bg-red-50",
@@ -115,7 +115,7 @@ export function Card({
   padded?: boolean;
 }) {
   return (
-    <section className={cx("rounded-lg border border-zinc-200 bg-white", className)}>
+    <section className={cx("rounded-xl border border-zinc-200/70 bg-white shadow-sm", className)}>
       {(title || action) && (
         <header className="flex items-center justify-between gap-3 border-b border-zinc-100 px-4 py-3">
           {title && <h2 className="text-sm font-semibold text-zinc-900">{title}</h2>}
@@ -127,28 +127,40 @@ export function Card({
   );
 }
 
+export type KpiAccent = "blue" | "emerald" | "amber" | "violet" | "cyan" | "rose";
+
+/** Gradient background per accent. Full class names so Tailwind includes them. */
+const KPI_ACCENTS: Record<KpiAccent, string> = {
+  blue: "bg-gradient-to-br from-blue-500 to-indigo-600",
+  emerald: "bg-gradient-to-br from-emerald-500 to-teal-600",
+  amber: "bg-gradient-to-br from-amber-400 to-orange-500",
+  violet: "bg-gradient-to-br from-violet-500 to-purple-600",
+  cyan: "bg-gradient-to-br from-cyan-500 to-sky-600",
+  rose: "bg-gradient-to-br from-rose-500 to-pink-600",
+};
+
 export function KpiCard({
   label,
   value,
   hint,
   icon,
-  tone = "default",
+  accent = "blue",
 }: {
   label: string;
   value: string;
   hint?: string;
   icon?: ReactNode;
+  accent?: KpiAccent;
   tone?: "default" | "good" | "warn" | "bad";
 }) {
-  const valueTone = { default: "text-zinc-900", good: "text-emerald-600", warn: "text-amber-600", bad: "text-red-600" }[tone];
   return (
-    <div className="rounded-lg border border-zinc-200 bg-white p-4">
+    <div className={cx("rounded-xl p-4 text-white shadow-md", KPI_ACCENTS[accent])}>
       <div className="flex items-center justify-between">
-        <span className="text-xs font-medium text-zinc-500">{label}</span>
-        {icon && <span className="text-zinc-400">{icon}</span>}
+        <span className="text-xs font-medium text-white/85">{label}</span>
+        {icon && <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/20">{icon}</span>}
       </div>
-      <div className={cx("mt-2 text-xl font-semibold tabular-nums tracking-tight", valueTone)}>{value}</div>
-      {hint && <div className="mt-1 text-xs text-zinc-400">{hint}</div>}
+      <div className="mt-3 text-2xl font-semibold tabular-nums tracking-tight">{value}</div>
+      {hint && <div className="mt-1 text-xs text-white/75">{hint}</div>}
     </div>
   );
 }
