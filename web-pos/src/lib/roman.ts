@@ -421,4 +421,5 @@ export const ROMAN: Record<string, string> = {
   "Payment updated": "Payment update ho gayi",
   "Payment not found": "Payment nahi mili",
   "Payments cannot be more than the net amount ({net})": "Payments net amount ({net}) se zyada nahi ho sakti",
+  "Save payment": "Payment save karein",
 };

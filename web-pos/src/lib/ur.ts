@@ -420,4 +420,5 @@ export const UR: Record<string, string> = {
   "Payment updated": "ادائیگی اپ ڈیٹ ہو گئی",
   "Payment not found": "ادائیگی نہیں ملی",
   "Payments cannot be more than the net amount ({net})": "ادائیگیاں خالص رقم ({net}) سے زیادہ نہیں ہو سکتیں",
+  "Save payment": "ادائیگی سیو کریں",
 };

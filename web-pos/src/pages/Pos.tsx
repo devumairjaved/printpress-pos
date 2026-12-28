@@ -3,9 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { Trash2 } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Field, Input, PageHeader, Select, Tabs, Textarea } from "../components/ui";
 import { CustomerPicker } from "../components/CustomerPicker";
-import type { Customer, Variant } from "../db/types";
+import type { Customer, Payment, Variant } from "../db/types";
 import { listVariants } from "../services/products";
-import { createOrder, getOrder, PAYMENT_METHODS, updateOrder } from "../services/orders";
+import { createOrder, getOrder, PAYMENT_METHODS, updateOrder, updatePayment } from "../services/orders";
 import { selectOne } from "../db/client";
 import type { CustomerInput } from "../services/customers";
 import { money, num, qty, round2, sum, today } from "../lib/format";
@@ -46,6 +46,7 @@ export default function Pos({ editId }: { editId?: number } = {}) {
   const [editNo, setEditNo] = useState("");
   const [paidSoFar, setPaidSoFar] = useState(0);
   const [oldQtyMap, setOldQtyMap] = useState<Map<number, number>>(new Map());
+  const [editPayments, setEditPayments] = useState<Payment[]>([]);
 
   useEffect(() => {
     listVariants({ activeOnly: true })
@@ -69,6 +70,7 @@ export default function Pos({ editId }: { editId?: number } = {}) {
         setOrderDate(o.order_date);
         setNotes(o.notes ?? "");
         setPaidSoFar(round2(sum(d.payments.map((p) => p.amount))));
+        setEditPayments(d.payments);
         const m = new Map<number, number>();
         d.items.forEach((i) => m.set(i.variant_id, (m.get(i.variant_id) ?? 0) + i.qty));
         setOldQtyMap(m);
@@ -77,6 +79,14 @@ export default function Pos({ editId }: { editId?: number } = {}) {
     // Loads once for the invoice being edited.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editId]);
+
+  /** Reloads only the payments and the paid amount (after a payment is edited). */
+  const refreshPayments = () =>
+    getOrder(editId!).then((d) => {
+      if (!d) return;
+      setEditPayments(d.payments);
+      setPaidSoFar(round2(sum(d.payments.map((p) => p.amount))));
+    });
 
   const byId = useMemo(() => new Map(variants.map((v) => [v.id, v])), [variants]);
   /** Stock available for a product: current stock plus what this invoice already has. */
@@ -384,6 +394,16 @@ export default function Pos({ editId }: { editId?: number } = {}) {
             </div>
           </Card>
 
+          {editMode && editPayments.length > 0 && (
+            <Card title={t("Payments")}>
+              <div className="space-y-3">
+                {editPayments.map((p) => (
+                  <EditablePaymentRow key={`${p.id}-${p.payment_date}-${p.amount}-${p.payment_method}`} payment={p} onSaved={() => void refreshPayments()} />
+                ))}
+              </div>
+            </Card>
+          )}
+
           <Card title={t("Order details")}>
             <div className="space-y-3">
               <Field label={t("Order date")}>
@@ -411,6 +431,66 @@ function Row({ label, value }: { label: string; value: string }) {
     <div className="flex items-center justify-between">
       <span className="text-zinc-600">{label}</span>
       <span className="tabular-nums">{value}</span>
+    </div>
+  );
+}
+
+/** One existing payment, editable inside the invoice edit screen. */
+function EditablePaymentRow({ payment, onSaved }: { payment: Payment; onSaved: () => void }) {
+  const t = useT();
+  const toast = useToast();
+  const [amount, setAmount] = useState(String(payment.amount));
+  const [method, setMethod] = useState<string>(payment.payment_method);
+  const [date, setDate] = useState(payment.payment_date);
+  const [notes, setNotes] = useState(payment.notes ?? "");
+  const [busy, setBusy] = useState(false);
+
+  const methodLabel: Record<string, string> = {
+    Cash: t("Cash"),
+    "Bank Transfer": t("Bank Transfer"),
+    Card: t("Card"),
+    Cheque: t("Cheque"),
+    Other: t("Other"),
+  };
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      await updatePayment(payment.id, { amount: num(amount), method, date, notes });
+      toast.success(t("Payment updated"));
+      onSaved();
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="grid gap-3 rounded-md border border-zinc-200 p-3 sm:grid-cols-2">
+      <Field label={t("Date")}>
+        <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+      </Field>
+      <Field label={t("Payment method")}>
+        <Select value={method} onChange={(e) => setMethod(e.target.value)}>
+          {PAYMENT_METHODS.map((m) => (
+            <option key={m} value={m}>
+              {methodLabel[m]}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label={t("Amount received")}>
+        <Input type="number" min={0} step="any" value={amount} onChange={(e) => setAmount(e.target.value)} />
+      </Field>
+      <Field label={t("Notes")}>
+        <Input value={notes} onChange={(e) => setNotes(e.target.value)} />
+      </Field>
+      <div className="flex justify-end sm:col-span-2">
+        <Button size="sm" variant="primary" disabled={busy} onClick={() => void save()}>
+          {busy ? t("Saving...") : t("Save payment")}
+        </Button>
+      </div>
     </div>
   );
 }
