@@ -3,6 +3,7 @@ import { BarChart3, Boxes, ClipboardList, LayoutDashboard, Package, Receipt, Set
 import { cx } from "./ui";
 import { getSettings } from "../lib/settings";
 import { useT } from "../lib/i18n";
+import { SyncFooter } from "./SyncFooter";
 
 const NAV = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
@@ -49,7 +50,7 @@ export function Layout() {
             </NavLink>
           ))}
         </nav>
-        <div className="border-t border-zinc-100 px-5 py-4 text-xs text-zinc-400">{t("Offline. Data stored on this computer.")}</div>
+        <SyncFooter />
       </aside>
       <main className="min-w-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-7xl px-8 py-7">

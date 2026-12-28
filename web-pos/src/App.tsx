@@ -17,6 +17,9 @@ import Stock from "./pages/Stock";
 import Finance from "./pages/Finance";
 import Reports from "./pages/Reports";
 import Settings from "./pages/Settings";
+import Login from "./pages/Login";
+import { CLOUD_ENABLED } from "./cloud/supabase";
+import { useSession } from "./cloud/auth";
 
 function Bootstrap() {
   const toast = useToast();
@@ -34,6 +37,16 @@ function Bootstrap() {
   }, [toast]);
 
   return null;
+}
+
+/** With Supabase set up, the app opens only after login. Without it, the app opens straight away. */
+function CloudGate({ children }: { children: React.ReactNode }) {
+  const { ready, session } = useSession();
+  const tr = useT();
+  if (!CLOUD_ENABLED) return <>{children}</>;
+  if (!ready) return <div className="p-10 text-sm text-zinc-500">{tr("Loading...")}</div>;
+  if (!session) return <Login />;
+  return <>{children}</>;
 }
 
 export default function App() {
@@ -54,6 +67,7 @@ export default function App() {
   return (
     <LangContext.Provider value={api}>
       <ToastProvider>
+        <CloudGate>
         <HashRouter>
           <Bootstrap />
           <Routes>
@@ -73,6 +87,7 @@ export default function App() {
             </Route>
           </Routes>
         </HashRouter>
+        </CloudGate>
       </ToastProvider>
     </LangContext.Provider>
   );

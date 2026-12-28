@@ -1,6 +1,8 @@
 import initSqlJs, { type Database, type SqlValue } from "sql.js";
 import sqlWasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 import { MIGRATIONS } from "./migrations";
+import { CLOUD_ENABLED } from "../cloud/supabase";
+import { currentUserId, downloadDatabase, markOffline, queueUpload } from "../cloud/sync";
 
 export interface Stmt {
   sql: string;
@@ -8,16 +10,20 @@ export interface Stmt {
 }
 
 /**
- * The whole database is SQLite (sql.js, compiled to WebAssembly) and lives in
- * the browser. After every write the file is saved to IndexedDB, so data stays
- * on this computer in this browser profile and survives a reload.
+ * The whole database is SQLite (sql.js, compiled to WebAssembly).
+ * - A copy always stays in this browser (IndexedDB), so the app works offline.
+ * - When logged in to Supabase, the same file is also kept online in the user's
+ *   private Storage folder. It is loaded on login and uploaded after changes.
  */
 const DB_NAME = "printpress-pos";
 const STORE = "files";
 const KEY = "main.sqlite";
+const OWNER_KEY = "printpress.cloudOwner"; // which account the local copy belongs to
 
 let dbPromise: Promise<Database> | null = null;
 let saveTimer: number | undefined;
+let cloudTimer: number | undefined;
+let activeUid: string | null = null;
 
 function idb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -47,22 +53,62 @@ async function saveBytes(bytes: Uint8Array): Promise<void> {
   });
 }
 
-/** Writes the database to IndexedDB shortly after the last change. */
+/** Saves locally shortly after a change, and uploads online a little later (fewer uploads). */
 function scheduleSave(db: Database) {
   window.clearTimeout(saveTimer);
   saveTimer = window.setTimeout(() => {
-    void saveBytes(db.export()).catch((e) => console.error("Could not save the database", e));
+    const bytes = db.export();
+    void saveBytes(bytes).catch((e) => console.error("Could not save the database", e));
+    scheduleCloud(db);
   }, 150);
+}
+
+function scheduleCloud(db: Database) {
+  if (!activeUid) return;
+  window.clearTimeout(cloudTimer);
+  cloudTimer = window.setTimeout(() => {
+    if (activeUid) queueUpload(activeUid, db.export());
+  }, 1500);
+}
+
+/** Works out which bytes to start from: the online copy if there is one, else this browser's copy. */
+async function startingBytes(SQL: Awaited<ReturnType<typeof initSqlJs>>): Promise<Database> {
+  const local = await loadBytes();
+  const uid = CLOUD_ENABLED ? await currentUserId() : null;
+  if (!uid) {
+    return local ? new SQL.Database(local) : new SQL.Database();
+  }
+
+  activeUid = uid;
+  const owner = localStorage.getItem(OWNER_KEY);
+  // A local copy made by another account must never be uploaded to this one.
+  const localIsMine = !owner || owner === uid;
+  try {
+    const remote = await downloadDatabase(uid);
+    if (remote) {
+      localStorage.setItem(OWNER_KEY, uid);
+      return new SQL.Database(remote);
+    }
+    // No online copy yet: move this browser's data up (if it is ours), or start fresh.
+    const db = localIsMine && local ? new SQL.Database(local) : new SQL.Database();
+    localStorage.setItem(OWNER_KEY, uid);
+    queueUpload(uid, db.export());
+    return db;
+  } catch (e) {
+    // Offline or storage error: keep working on this browser's copy.
+    markOffline(e instanceof Error ? e.message : String(e));
+    return localIsMine && local ? new SQL.Database(local) : new SQL.Database();
+  }
 }
 
 export async function getDb(): Promise<Database> {
   if (!dbPromise) {
     dbPromise = (async () => {
       const SQL = await initSqlJs({ locateFile: () => sqlWasmUrl });
-      const saved = await loadBytes();
-      const db = saved ? new SQL.Database(saved) : new SQL.Database();
+      const db = await startingBytes(SQL);
       db.run("PRAGMA foreign_keys = ON");
-      await runMigrations(db);
+      runMigrationsSync(db);
+      scheduleSave(db);
       return db;
     })();
     dbPromise.catch(() => {
@@ -87,11 +133,6 @@ function runMigrationsSync(db: Database) {
       throw e;
     }
   }
-}
-
-async function runMigrations(db: Database) {
-  runMigrationsSync(db);
-  scheduleSave(db);
 }
 
 function rowsOf(db: Database, sql: string, params: unknown[] = []): Record<string, unknown>[] {
@@ -142,7 +183,7 @@ export async function runBatch(statements: Stmt[]): Promise<number[]> {
   return ids;
 }
 
-/** Forces an immediate save (used before a backup). */
+/** Forces an immediate local save (used before a backup). */
 export async function flushDb(): Promise<void> {
   const db = await getDb();
   window.clearTimeout(saveTimer);
