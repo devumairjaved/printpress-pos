@@ -7,6 +7,7 @@ import { applyPrimary, isHex, PRESET_COLORS } from "../lib/theme";
 import { errorText, useToast } from "../lib/toast";
 import { useLang, useT } from "../lib/i18n";
 import { CLOUD_ENABLED } from "../cloud/supabase";
+import { ChangePassword } from "../components/ChangePassword";
 
 export default function Settings() {
   const t = useT();
@@ -186,6 +187,7 @@ export default function Settings() {
           </div>
         </Card>
 
+        {CLOUD_ENABLED && <ChangePassword />}
         <Card title={t("Where your data lives")}>
           <div className="space-y-2 text-xs text-zinc-600">
             <p>{CLOUD_ENABLED ? t("Your data is saved online in your private account, with a copy on this computer.") : t("Your data is stored in this browser on this computer. Clearing the browser's site data for this app deletes it, so make a backup regularly.")}</p>

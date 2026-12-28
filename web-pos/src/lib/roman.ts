@@ -399,4 +399,11 @@ export const ROMAN: Record<string, string> = {
   "Online. {email}": "Online. {email}",
   "Logout": "Logout",
   "Your data is saved online in your private account, with a copy on this computer.": "Aap ka data aap ke apne account mein online save hai, aur is computer par bhi ek copy hai.",
+  "Password kam az kam 8 characters ka hona chahiye.": "Password kam az kam 8 characters ka hona chahiye.",
+  "Dono password ek jaise nahi hain.": "Dono password ek jaise nahi hain.",
+  "Password badal diya gaya hai.": "Password badal diya gaya hai.",
+  "Naya password": "Naya password",
+  "Kam az kam 8 characters": "Kam az kam 8 characters",
+  "Naya password dobara likhein": "Naya password dobara likhein",
+  "Password badlein": "Password badlein",
 };

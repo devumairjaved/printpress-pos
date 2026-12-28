@@ -398,4 +398,11 @@ export const UR: Record<string, string> = {
   "Online. {email}": "آن لائن۔ {email}",
   "Logout": "لاگ آؤٹ",
   "Your data is saved online in your private account, with a copy on this computer.": "آپ کا ڈیٹا آپ کے ذاتی اکاؤنٹ میں آن لائن محفوظ ہے، اور اس کمپیوٹر پر بھی ایک کاپی ہے۔",
+  "Password kam az kam 8 characters ka hona chahiye.": "پاس ورڈ کم از کم 8 حروف کا ہونا چاہیے۔",
+  "Dono password ek jaise nahi hain.": "دونوں پاس ورڈ ایک جیسے نہیں ہیں۔",
+  "Password badal diya gaya hai.": "پاس ورڈ بدل دیا گیا ہے۔",
+  "Naya password": "نیا پاس ورڈ",
+  "Kam az kam 8 characters": "کم از کم 8 حروف",
+  "Naya password dobara likhein": "نیا پاس ورڈ دوبارہ لکھیں",
+  "Password badlein": "پاس ورڈ بدلیں",
 };
