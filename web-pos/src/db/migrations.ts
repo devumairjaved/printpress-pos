@@ -124,4 +124,19 @@ export const MIGRATIONS: Migration[] = [
         ('Transport','expense')`,
     ],
   },
+  {
+    version: 2,
+    statements: [
+      // Each invoice payment's finance entry is linked to it, so editing or deleting a payment updates both.
+      `ALTER TABLE transactions ADD COLUMN payment_id INTEGER`,
+      `UPDATE transactions SET payment_id = (
+         SELECT op.id FROM order_payments op
+         WHERE op.order_id = transactions.reference_order_id
+           AND op.amount = transactions.amount
+           AND op.payment_date = transactions.transaction_date
+         ORDER BY op.id LIMIT 1)
+       WHERE payment_id IS NULL AND reference_order_id IS NOT NULL`,
+      `CREATE INDEX idx_transactions_payment ON transactions(payment_id)`,
+    ],
+  },
 ];

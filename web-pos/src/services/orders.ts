@@ -140,9 +140,9 @@ export async function createOrder(input: NewOrderInput): Promise<number> {
       params: [input.orderDate, paid, input.paymentMethod || "Cash"],
     });
     statements.push({
-      sql: `INSERT INTO transactions (category_id, type, amount, transaction_date, reference_order_id, description)
+      sql: `INSERT INTO transactions (category_id, type, amount, transaction_date, reference_order_id, description, payment_id)
             VALUES (${SALES_CATEGORY}, 'income', ?, ?, (SELECT MAX(id) FROM orders),
-                    (SELECT 'Payment for ' || invoice_no FROM orders WHERE id = (SELECT MAX(id) FROM orders)))`,
+                    (SELECT 'Payment for ' || invoice_no FROM orders WHERE id = (SELECT MAX(id) FROM orders)), (SELECT MAX(id) FROM order_payments))`,
       params: [paid, input.orderDate],
     });
   }
@@ -182,8 +182,8 @@ export async function addPayment(
       params: [amount, amount, amount, orderId],
     },
     {
-      sql: `INSERT INTO transactions (category_id, type, amount, transaction_date, reference_order_id, description)
-            VALUES (${SALES_CATEGORY}, 'income', ?, ?, ?, ?)`,
+      sql: `INSERT INTO transactions (category_id, type, amount, transaction_date, reference_order_id, description, payment_id)
+            VALUES (${SALES_CATEGORY}, 'income', ?, ?, ?, ?, (SELECT MAX(id) FROM order_payments))`,
       params: [amount, input.date, orderId, `Payment for ${order.invoice_no ?? `order ${orderId}`}`],
     },
   ]);
@@ -349,4 +349,60 @@ export async function updateOrder(orderId: number, input: NewOrderInput): Promis
   }
 
   await runBatch(statements);
+}
+
+/** Recalculates paid, balance and status of an invoice from its payments. Runs inside a batch. */
+const RECALC_ORDER = `UPDATE orders SET
+    paid_amount = ROUND((SELECT COALESCE(SUM(amount), 0) FROM order_payments WHERE order_id = orders.id), 2),
+    due_amount = ROUND(net_amount - (SELECT COALESCE(SUM(amount), 0) FROM order_payments WHERE order_id = orders.id), 2),
+    status = CASE
+      WHEN ROUND(net_amount - (SELECT COALESCE(SUM(amount), 0) FROM order_payments WHERE order_id = orders.id), 2) <= 0 THEN 'Paid'
+      WHEN (SELECT COALESCE(SUM(amount), 0) FROM order_payments WHERE order_id = orders.id) > 0 THEN 'Partial'
+      ELSE 'Unpaid' END
+  WHERE id = ?`;
+
+export interface PaymentEdit {
+  amount: number;
+  method: string;
+  date: string;
+  notes?: string;
+}
+
+/** Changes a recorded payment: amount, method, date and notes. The balance and the finance entry follow. */
+export async function updatePayment(paymentId: number, input: PaymentEdit): Promise<void> {
+  const p = await selectOne<Payment>("SELECT * FROM order_payments WHERE id = ?", [paymentId]);
+  if (!p) throw new Error(t("Payment not found"));
+  const o = await selectOne<{ net_amount: number; paid_amount: number }>(
+    "SELECT net_amount, paid_amount FROM orders WHERE id = ?",
+    [p.order_id],
+  );
+  if (!o) throw new Error(t("Invoice not found"));
+  const amount = round2(input.amount);
+  if (!(amount > 0)) throw new Error(t("Enter an amount greater than zero"));
+  const otherPayments = round2(o.paid_amount - p.amount);
+  if (round2(otherPayments + amount) > round2(o.net_amount)) {
+    throw new Error(t("Payments cannot be more than the net amount ({net})", { net: round2(o.net_amount).toFixed(2) }));
+  }
+  await runBatch([
+    {
+      sql: "UPDATE order_payments SET amount = ?, payment_method = ?, payment_date = ?, notes = ? WHERE id = ?",
+      params: [amount, input.method || "Cash", input.date, input.notes?.trim() || null, paymentId],
+    },
+    {
+      sql: "UPDATE transactions SET amount = ?, transaction_date = ? WHERE payment_id = ?",
+      params: [amount, input.date, paymentId],
+    },
+    { sql: RECALC_ORDER, params: [p.order_id] },
+  ]);
+}
+
+/** Removes a recorded payment and its finance entry; the invoice balance goes back up. */
+export async function deletePayment(paymentId: number): Promise<void> {
+  const p = await selectOne<Payment>("SELECT * FROM order_payments WHERE id = ?", [paymentId]);
+  if (!p) throw new Error(t("Payment not found"));
+  await runBatch([
+    { sql: "DELETE FROM transactions WHERE payment_id = ?", params: [paymentId] },
+    { sql: "DELETE FROM order_payments WHERE id = ?", params: [paymentId] },
+    { sql: RECALC_ORDER, params: [p.order_id] },
+  ]);
 }

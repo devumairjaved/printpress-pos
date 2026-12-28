@@ -414,4 +414,11 @@ export const ROMAN: Record<string, string> = {
   "Net amount cannot be less than the amount already paid ({paid})": "Net amount pehle se diye gaye payment ({paid}) se kam nahi ho sakta",
   "Invoice image copy ho gayi. WhatsApp mein Ctrl+V dabayein.": "Invoice ki image copy ho gayi. WhatsApp mein Ctrl+V dabayein.",
   "Invoice image download ho gayi. WhatsApp mein attach karein.": "Invoice ki image download ho gayi. WhatsApp mein attach karein.",
+  "Edit payment": "Payment edit karein",
+  "Delete payment": "Payment delete karein",
+  "Delete this payment of {amount}? The balance will go back up.": "{amount} ki ye payment delete karein? Baqaya wapas barh jayega.",
+  "Payment deleted": "Payment delete ho gayi",
+  "Payment updated": "Payment update ho gayi",
+  "Payment not found": "Payment nahi mili",
+  "Payments cannot be more than the net amount ({net})": "Payments net amount ({net}) se zyada nahi ho sakti",
 };

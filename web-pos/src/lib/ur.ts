@@ -413,4 +413,11 @@ export const UR: Record<string, string> = {
   "Net amount cannot be less than the amount already paid ({paid})": "خالص رقم پہلے سے ادا شدہ رقم ({paid}) سے کم نہیں ہو سکتی",
   "Invoice image copy ho gayi. WhatsApp mein Ctrl+V dabayein.": "انوائس کی تصویر کاپی ہو گئی۔ واٹس ایپ میں Ctrl+V دبائیں۔",
   "Invoice image download ho gayi. WhatsApp mein attach karein.": "انوائس کی تصویر ڈاؤن لوڈ ہو گئی۔ واٹس ایپ میں منسلک کریں۔",
+  "Edit payment": "ادائیگی ایڈٹ کریں",
+  "Delete payment": "ادائیگی ڈیلیٹ کریں",
+  "Delete this payment of {amount}? The balance will go back up.": "{amount} کی یہ ادائیگی ڈیلیٹ کریں؟ بقایا رقم دوبارہ بڑھ جائے گی۔",
+  "Payment deleted": "ادائیگی ڈیلیٹ ہو گئی",
+  "Payment updated": "ادائیگی اپ ڈیٹ ہو گئی",
+  "Payment not found": "ادائیگی نہیں ملی",
+  "Payments cannot be more than the net amount ({net})": "ادائیگیاں خالص رقم ({net}) سے زیادہ نہیں ہو سکتیں",
 };

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, MessageCircle, Pencil, Printer } from "lucide-react";
+import { ArrowLeft, MessageCircle, Pencil, Printer, Trash2 } from "lucide-react";
 import { Badge, Button, Card, DataTable, Field, Input, Modal, PageHeader, Select, Textarea, statusTone } from "../components/ui";
 import { InvoiceView } from "../components/InvoiceView";
-import { addPayment, getOrder, PAYMENT_METHODS, type OrderDetail as Detail } from "../services/orders";
+import { addPayment, deletePayment, getOrder, PAYMENT_METHODS, updatePayment, type OrderDetail as Detail } from "../services/orders";
 import { sendInvoiceToWhatsApp } from "../services/invoiceImage";
 import { selectOne } from "../db/client";
 import type { Customer } from "../db/types";
@@ -27,6 +27,18 @@ export default function OrderDetail() {
   const [printOpen, setPrintOpen] = useState(false);
   const [format, setFormat] = useState<PrintFormat>(settings.printFormat);
   const [sending, setSending] = useState(false);
+  const [editPayment, setEditPayment] = useState<Payment | null>(null);
+
+  const removePayment = async (p: Payment) => {
+    if (!window.confirm(t("Delete this payment of {amount}? The balance will go back up.", { amount: money(p.amount, cur) }))) return;
+    try {
+      await deletePayment(p.id);
+      toast.success(t("Payment deleted"));
+      load();
+    } catch (e) {
+      toast.error(errorText(e));
+    }
+  };
 
   const sendWhatsApp = async () => {
     if (!detail) return;
@@ -140,6 +152,30 @@ export default function OrderDetail() {
                 { header: t("Method"), cell: (p) => p.payment_method },
                 { header: t("Notes"), cell: (p) => <span className="text-zinc-500">{p.notes ?? ""}</span> },
                 { header: t("Amount"), align: "right", cell: (p) => money(p.amount, cur) },
+                {
+                  header: "",
+                  align: "right",
+                  cell: (p) => (
+                    <div className="flex justify-end gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setEditPayment(p)}
+                        className="rounded p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
+                        aria-label={t("Edit payment")}
+                      >
+                        <Pencil size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removePayment(p)}
+                        className="rounded p-1.5 text-zinc-400 hover:bg-red-50 hover:text-red-600"
+                        aria-label={t("Delete payment")}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  ),
+                },
               ]}
             />
           </Card>
@@ -174,6 +210,18 @@ export default function OrderDetail() {
           )}
         </div>
       </div>
+
+      {editPayment && (
+        <PaymentEditModal
+          payment={editPayment}
+          onClose={() => setEditPayment(null)}
+          onSaved={() => {
+            setEditPayment(null);
+            toast.success(t("Payment updated"));
+            load();
+          }}
+        />
+      )}
 
       <Modal
         open={printOpen}
@@ -281,5 +329,72 @@ function AddPaymentCard({ orderId, due, cur, onSaved }: { orderId: number; due: 
         </Button>
       </div>
     </Card>
+  );
+}
+
+function PaymentEditModal({ payment, onClose, onSaved }: { payment: Payment; onClose: () => void; onSaved: () => void }) {
+  const t = useT();
+  const toast = useToast();
+  const [amount, setAmount] = useState(String(payment.amount));
+  const [method, setMethod] = useState<string>(payment.payment_method);
+  const [date, setDate] = useState(payment.payment_date);
+  const [notes, setNotes] = useState(payment.notes ?? "");
+  const [busy, setBusy] = useState(false);
+
+  const methodLabel: Record<string, string> = {
+    Cash: t("Cash"),
+    "Bank Transfer": t("Bank Transfer"),
+    Card: t("Card"),
+    Cheque: t("Cheque"),
+    Other: t("Other"),
+  };
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      await updatePayment(payment.id, { amount: Number(amount), method, date, notes });
+      onSaved();
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      open
+      title={t("Edit payment")}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>{t("Cancel")}</Button>
+          <Button variant="primary" onClick={save} disabled={busy}>
+            {busy ? t("Saving...") : t("Save")}
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label={t("Amount received")}>
+          <Input type="number" min={0} step="any" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </Field>
+        <Field label={t("Date")}>
+          <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        </Field>
+        <Field label={t("Payment method")}>
+          <Select value={method} onChange={(e) => setMethod(e.target.value)}>
+            {PAYMENT_METHODS.map((m) => (
+              <option key={m} value={m}>
+                {methodLabel[m]}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label={t("Notes")}>
+          <Input value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </Field>
+      </div>
+    </Modal>
   );
 }
